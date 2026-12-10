@@ -101,6 +101,16 @@ body {
   white-space: nowrap;
 }
 
+.app-version {
+  font-family: var(--font-body, inherit);
+  font-weight: 500;
+  font-size: 10px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-dim);
+  opacity: 0.7;
+}
+
 .logo-wrap {
   position: relative;
   display: inline-flex;
@@ -467,6 +477,13 @@ label {
   color: var(--text-dim);
 }
 
+.field-note {
+  text-transform: none;
+  font-weight: 400;
+  letter-spacing: normal;
+  opacity: 0.7;
+}
+
 .checkbox-label {
   flex-direction: row;
   align-items: center;
@@ -567,6 +584,18 @@ input[type="number"]::-webkit-inner-spin-button {
   font-size: 12.5px;
   margin-bottom: 16px;
 }
+
+.compact-warning {
+  margin: -6px 0 16px;
+  padding: 8px 12px;
+  background: var(--amber-dim);
+  border: 1px solid var(--amber);
+  border-radius: 10px;
+  color: var(--amber-strong);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.compact-warning strong { color: var(--amber-strong); }
 
 fieldset {
   position: relative;
@@ -723,8 +752,9 @@ textarea {
 .trait-repo-table th:nth-child(2), .trait-repo-table td:nth-child(2) { width: 40%; }
 .trait-repo-table th:nth-child(3), .trait-repo-table td:nth-child(3) { width: 20%; text-align: right; }
 
-.boutique-repo-table th:nth-child(1), .boutique-repo-table td:nth-child(1) { width: 75%; }
-.boutique-repo-table th:nth-child(2), .boutique-repo-table td:nth-child(2) { width: 25%; text-align: right; }
+.boutique-repo-table th:nth-child(1), .boutique-repo-table td:nth-child(1) { width: 22%; }
+.boutique-repo-table th:nth-child(2), .boutique-repo-table td:nth-child(2) { width: 53%; }
+.boutique-repo-table th:nth-child(3), .boutique-repo-table td:nth-child(3) { width: 25%; text-align: right; }
 
 .trait-repo-table thead th, .boutique-repo-table thead th {
   position: sticky;
@@ -750,6 +780,34 @@ textarea {
 .repo-row.selected td:first-child { box-shadow: inset 2px 0 0 var(--blue); }
 .repo-row-owned td { color: var(--text-dim); font-style: italic; }
 .repo-row-owned.selected td { color: var(--accent-strong); }
+
+/* Collapsible ship-type group headers (Boutique Services repository/selected) */
+.group-header-row {
+  cursor: pointer;
+  user-select: none;
+}
+.group-header-row td {
+  background: var(--bg-panel);
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--blue-strong);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.group-header-row:hover td { background: var(--bg-panel-alt); color: var(--accent-strong); }
+.group-toggle {
+  display: inline-block;
+  width: 1em;
+  font-size: 10px;
+}
+.group-count {
+  color: var(--text-dim);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+}
 
 .picker-controls {
   display: flex;

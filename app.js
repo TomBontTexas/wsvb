@@ -23,13 +23,13 @@ const fileHandles = new Map(); // vehicle.id -> { json?: FileSystemFileHandle, w
 // Feature table definitions
 // ---------------------------------------------------------------------------
 const OPERATIONS_FEATURES = [
-  { key: "Control", label: "Control [+Pilot] [+Drive]", aiField: "aiControlLevel", crewField: "crewControlLevel", cpProp: "cpCostControl", mkProp: "mkControl", noteFn: () => "", advancedTrait: "Advanced Controls" },
-  { key: "EW", label: "Electronic Warfare [+Warfare]", aiField: "aiEWLevel", crewField: "crewEWLevel", cpProp: "cpCostEW", mkProp: "mkEW", noteFn: () => "", advancedTrait: "Advanced Electronic Warfare" },
-  { key: "Gunner", label: "Gunner [+Ranged Weapon]", aiField: "aiGunnerLevel", crewField: "crewGunnerLevel", cpProp: "cpCostGunner", mkProp: "mkGunner", noteFn: () => "", advancedTrait: "Advanced Gunnery" },
-  { key: "Nav", label: "Navigation [+Navigation]", aiField: "aiNavLevel", crewField: "crewNavLevel", cpProp: "cpCostNav", mkProp: "mkNav", noteFn: () => "", advancedTrait: "Advanced Navigation" },
-  { key: "Research", label: "Research [+Science]", aiField: "aiResearchLevel", crewField: "crewResearchLevel", cpProp: "cpCostResearch", mkProp: "mkResearch", noteFn: () => "", advancedTrait: "Advanced Research" },
-  { key: "Security", label: "Security [+Warfare]", aiField: "aiSecurityLevel", crewField: "crewSecurityLevel", cpProp: "cpCostSecurity", mkProp: "mkSecurity", noteFn: () => "", advancedTrait: "Advanced Security" },
-  { key: "Sensors", label: "Sensors [+Science]", aiField: "aiSensorsLevel", crewField: "crewSensorsLevel", cpProp: "cpCostSensors", mkProp: "mkSensors", noteFn: (v) => "Bonus/Range: " + fmtG(v.sb), advancedTrait: "Advanced Sensors" },
+  { key: "Control", label: "Control [+Pilot] [+Drive]", aiField: "aiControlLevel", crewField: "crewControlLevel", cpProp: "cpCostControl", mkProp: "mkControl", noteFn: () => "", advancedTrait: "Advanced Controls", limitedTrait: "Limited Controls" },
+  { key: "EW", label: "Electronic Warfare [+Warfare]", aiField: "aiEWLevel", crewField: "crewEWLevel", cpProp: "cpCostEW", mkProp: "mkEW", noteFn: () => "", advancedTrait: "Advanced Electronic Warfare", limitedTrait: "Limited Electronic Warfare" },
+  { key: "Gunner", label: "Gunner [+Ranged Weapon]", aiField: "aiGunnerLevel", crewField: "crewGunnerLevel", cpProp: "cpCostGunner", mkProp: "mkGunner", noteFn: () => "", advancedTrait: "Advanced Gunnery", limitedTrait: "Limited Gunnery" },
+  { key: "Nav", label: "Navigation [+Navigation]", aiField: "aiNavLevel", crewField: "crewNavLevel", cpProp: "cpCostNav", mkProp: "mkNav", noteFn: () => "", advancedTrait: "Advanced Navigation", limitedTrait: "Limited Navigation" },
+  { key: "Research", label: "Research [+Science]", aiField: "aiResearchLevel", crewField: "crewResearchLevel", cpProp: "cpCostResearch", mkProp: "mkResearch", noteFn: () => "", advancedTrait: "Advanced Research", limitedTrait: "Limited Research" },
+  { key: "Security", label: "Security [+Warfare]", aiField: "aiSecurityLevel", crewField: "crewSecurityLevel", cpProp: "cpCostSecurity", mkProp: "mkSecurity", noteFn: () => "", advancedTrait: "Advanced Security", limitedTrait: "Limited Security" },
+  { key: "Sensors", label: "Sensors [+Science]", aiField: "aiSensorsLevel", crewField: "crewSensorsLevel", cpProp: "cpCostSensors", mkProp: "mkSensors", noteFn: (v) => "Bonus/Range: " + fmtG(v.sensorIncrement), advancedTrait: "Advanced Sensors", limitedTrait: "Limited Sensors" },
 ];
 
 const PLATFORM_FEATURES = [
@@ -70,6 +70,8 @@ const ENUM_SELECTS = [
 function el(id) { return document.getElementById(id); }
 
 function init() {
+  if (el("appVersion")) el("appVersion").textContent = "v" + (window.APP_VERSION || "dev");
+
   state.vehicles = loadPersisted();
 
   populateEnumSelects();
@@ -137,6 +139,53 @@ function buildSortableHeadHtml(columns, sortState) {
   }).join("")}</tr></thead>`;
 }
 
+// ---------------------------------------------------------------------------
+// Collapsible ship-type groups (Boutique Services repository & selected
+// tables). Rows are always clustered by shipType regardless of the active
+// sort column - the sort only orders rows within a group and, incidentally,
+// the groups themselves (alphabetical by type name). Each group has a
+// clickable header row that toggles that one type's membership in the
+// caller-supplied collapsed-groups Set.
+// ---------------------------------------------------------------------------
+function groupRowsByShipType(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const type = row.shipType || "Voyager";
+    if (!groups.has(type)) groups.set(type, []);
+    groups.get(type).push(row);
+  }
+  return [...groups.keys()].sort((a, b) => a.localeCompare(b)).map((type) => ({ type, rows: groups.get(type) }));
+}
+
+function renderGroupedRows(tbody, rows, collapsedGroups, colCount, buildRowFn) {
+  for (const { type, rows: groupRows } of groupRowsByShipType(rows)) {
+    const collapsed = collapsedGroups.has(type);
+    const headerTr = document.createElement("tr");
+    headerTr.className = "group-header-row";
+    headerTr.dataset.groupType = type;
+    headerTr.innerHTML = `<td colspan="${colCount}">` +
+      `<span class="group-toggle">${collapsed ? "▶" : "▼"}</span> ${escHtml(type)} ` +
+      `<span class="group-count">(${groupRows.length})</span></td>`;
+    tbody.appendChild(headerTr);
+    if (!collapsed) {
+      for (const row of groupRows) tbody.appendChild(buildRowFn(row));
+    }
+  }
+}
+
+// Toggles one group's collapsed state on a click that landed on a group
+// header row. Returns true (and re-renders via renderFn) if it handled the
+// click, so callers can bail out of their own click handler early.
+function handleGroupHeaderClick(e, collapsedGroups, renderFn) {
+  const headerTr = e.target.closest("tr.group-header-row");
+  if (!headerTr) return false;
+  const type = headerTr.dataset.groupType;
+  if (collapsedGroups.has(type)) collapsedGroups.delete(type);
+  else collapsedGroups.add(type);
+  renderFn();
+  return true;
+}
+
 const TRAIT_REPO_COLUMNS = [
   { key: "traitName", label: "Name" },
   { key: "prerequisite", label: "Prereq" },
@@ -154,18 +203,24 @@ const traitSelectedSort = { key: "traitName", dir: 1 };
 let selectedTraitSelKey = null;
 
 const BOUTIQUE_REPO_COLUMNS = [
+  { key: "shipType", label: "Type" },
   { key: "boutiqueServiceName", label: "Name" },
   { key: "cost", label: "Cost" },
 ];
 const boutiqueRepoSort = { key: "boutiqueServiceName", dir: 1 };
 let selectedBoutiqueRepoKey = null;
+// Ship-type group names currently collapsed in each boutique list box.
+// Starts empty (everything expanded); toggled by clicking a group header.
+const boutiqueRepoCollapsedGroups = new Set();
 
 const BOUTIQUE_SELECTED_COLUMNS = [
+  { key: "shipType", label: "Type" },
   { key: "boutiqueServiceName", label: "Name" },
   { key: "cost", label: "Cost" },
 ];
 const boutiqueSelectedSort = { key: "boutiqueServiceName", dir: 1 };
 let selectedBoutiqueSelKey = null;
+const boutiqueSelectedCollapsedGroups = new Set();
 
 function getTraitRepoRows(vehicle) {
   const level = toInt(el("fTraitLevel").value) || 1;
@@ -234,7 +289,7 @@ function getBoutiqueRepoRows(vehicle) {
   return BOUTIQUE_SERVICES_REPOSITORY.map((b) => {
     const preview = new BoutiqueService(b);
     const owned = !!vehicle && vehicle.selectedBoutiqueServices.some((s) => s.boutiqueServiceName === b.boutiqueServiceName);
-    return { boutiqueServiceName: b.boutiqueServiceName, cost: vehicle ? preview.costBoutiqueService(vehicle) : 0, owned };
+    return { shipType: b.shipType || "Voyager", boutiqueServiceName: b.boutiqueServiceName, cost: vehicle ? preview.costBoutiqueService(vehicle) : 0, owned };
   });
 }
 
@@ -245,22 +300,24 @@ function renderBoutiqueRepository(vehicle) {
   const tbody = table.querySelector("tbody");
 
   if (rows.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="2" class="listbox-empty">No boutique services found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="3" class="listbox-empty">No boutique services found.</td></tr>`;
     return;
   }
-  for (const row of rows) {
+  renderGroupedRows(tbody, rows, boutiqueRepoCollapsedGroups, 3, (row) => {
     const tr = document.createElement("tr");
     tr.className = "repo-row" + (row.owned ? " repo-row-owned" : "") + (row.boutiqueServiceName === selectedBoutiqueRepoKey ? " selected" : "");
     tr.dataset.key = row.boutiqueServiceName;
     tr.innerHTML =
+      `<td>${escHtml(row.shipType)}</td>` +
       `<td>${escHtml(row.boutiqueServiceName)}${row.owned ? " (owned)" : ""}</td>` +
       `<td class="readonly-cell">${fmtG(row.cost)}</td>`;
-    tbody.appendChild(tr);
-  }
+    return tr;
+  });
 }
 
 function getSelectedBoutiqueRows(vehicle) {
   return vehicle.selectedBoutiqueServices.map((b) => ({
+    shipType: b.shipType || "Voyager",
     boutiqueServiceName: b.boutiqueServiceName,
     cost: b.costBoutiqueService(vehicle),
   }));
@@ -273,18 +330,19 @@ function renderSelectedBoutique(vehicle) {
   const tbody = table.querySelector("tbody");
 
   if (rows.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="2" class="listbox-empty">No boutique services selected yet.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="3" class="listbox-empty">No boutique services selected yet.</td></tr>`;
     return;
   }
-  for (const row of rows) {
+  renderGroupedRows(tbody, rows, boutiqueSelectedCollapsedGroups, 3, (row) => {
     const tr = document.createElement("tr");
     tr.className = "repo-row" + (row.boutiqueServiceName === selectedBoutiqueSelKey ? " selected" : "");
     tr.dataset.key = row.boutiqueServiceName;
     tr.innerHTML =
+      `<td>${escHtml(row.shipType)}</td>` +
       `<td>${escHtml(row.boutiqueServiceName)}</td>` +
       `<td class="readonly-cell">${fmtG(row.cost)}</td>`;
-    tbody.appendChild(tr);
-  }
+    return tr;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -884,6 +942,7 @@ function bindTraitsAndBoutique() {
       renderBoutiqueRepository(vehicle);
       return;
     }
+    if (handleGroupHeaderClick(e, boutiqueRepoCollapsedGroups, () => renderBoutiqueRepository(vehicle))) return;
     const tr = e.target.closest("tr.repo-row");
     if (!tr || !vehicle) return;
     selectedBoutiqueRepoKey = tr.dataset.key;
@@ -916,6 +975,7 @@ function bindTraitsAndBoutique() {
       renderSelectedBoutique(vehicle);
       return;
     }
+    if (handleGroupHeaderClick(e, boutiqueSelectedCollapsedGroups, () => renderSelectedBoutique(vehicle))) return;
     const tr = e.target.closest("tr.repo-row");
     if (!tr) return;
     selectedBoutiqueSelKey = tr.dataset.key;
@@ -1038,25 +1098,28 @@ function onVehicleChanged(vehicle) {
 function updateComputedUI(vehicle) {
   el("lRecommendedMaxTons").textContent = "Recommended Volume: " + fmtN0(vehicle.tonsRecommended);
   el("lBuildTons").textContent = "Build Tons: " + formatTons(vehicle.buildTons);
+  el("lCompactWarning").hidden = !vehicle.isCompactConstruction;
 
   for (const def of OPERATIONS_FEATURES) {
-    const hasAdvantage = vehicle.getTraitSelectedLevel(def.advancedTrait) > 0;
-    el(`op-${def.key}-mk`).textContent = dashIfZero(fmtG(vehicle[def.mkProp])) + (hasAdvantage ? "A" : "");
+    el(`op-${def.key}-mk`).textContent = mkCellText(vehicle, def);
     el(`op-${def.key}-cp`).textContent = dashIfZero(fmtG(vehicle[def.cpProp]));
     el(`op-${def.key}-tons`).textContent = dashIfZero(fmtN0(vehicle.getFeatureTons(vehicle[def.cpProp])));
     el(`op-${def.key}-note`).textContent = def.noteFn(vehicle);
   }
   for (const def of PLATFORM_FEATURES) {
-    el(`pl-${def.key}-mk`).textContent = dashIfZero(fmtG(vehicle[def.mkProp]));
+    el(`pl-${def.key}-mk`).textContent = mkCellText(vehicle, def);
     el(`pl-${def.key}-cp`).textContent = dashIfZero(fmtG(vehicle[def.cpProp]));
     el(`pl-${def.key}-tons`).textContent = dashIfZero(fmtN0(vehicle.getFeatureTons(vehicle[def.cpProp])));
     el(`pl-${def.key}-note`).textContent = def.noteFn(vehicle);
   }
 
-  el("wCapital").textContent = `AB ${fmtG(vehicle.capitalAttackBonus)} | Range ${fmtG(vehicle.capitalRange)} | Damage ${fmtG(vehicle.capitalDamage)}`;
-  el("wStandard").textContent = `AB ${fmtG(vehicle.standardAttackBonus)} | Range ${fmtG(vehicle.standardRange)} | Damage ${fmtG(vehicle.standardDamage)}`;
-  el("wMissile").textContent = `AB ${fmtG(vehicle.missileAttackBonus)} | Range ${fmtG(vehicle.missileRange)} | Damage ${fmtG(vehicle.missileDamage)}`;
-  el("wSlug").textContent = `AB ${fmtG(vehicle.slugAttackBonus)} | Range ${fmtG(vehicle.slugRange)} | Damage ${fmtG(vehicle.slugDamage)}`;
+  // Attack Bonus always folds in mkGunner, so it carries the same Gunner
+  // A/a/D/d letters shown on the Gunner feature row above.
+  const gunnerLetters = advantageDisadvantageSuffix(vehicle, OPERATIONS_FEATURES.find((d) => d.key === "Gunner"));
+  el("wCapital").textContent = `AB ${fmtG(vehicle.capitalAttackBonus)}${gunnerLetters} | Range ${fmtG(vehicle.capitalRange)} | Damage ${fmtG(vehicle.capitalDamage)}`;
+  el("wStandard").textContent = `AB ${fmtG(vehicle.standardAttackBonus)}${gunnerLetters} | Range ${fmtG(vehicle.standardRange)} | Damage ${fmtG(vehicle.standardDamage)}`;
+  el("wMissile").textContent = `AB ${fmtG(vehicle.missileAttackBonus)}${gunnerLetters} | Range ${fmtG(vehicle.missileRange)} | Damage ${fmtG(vehicle.missileDamage)}`;
+  el("wSlug").textContent = `AB ${fmtG(vehicle.slugAttackBonus)}${gunnerLetters} | Range ${fmtG(vehicle.slugRange)} | Damage ${fmtG(vehicle.slugDamage)}`;
 
   const weaponsCP = vehicle.cpCostWeaponCapital + vehicle.cpCostWeaponStandard + vehicle.cpCostWeaponMissiles + vehicle.cpCostWeaponSlug;
   const totalFeatureTons =
@@ -1112,6 +1175,45 @@ function dashIfZero(value) {
   return s === "0" ? "–" : s;
 }
 
+// Builds the A/a/D/d suffix shown after a feature's Mk value: one
+// uppercase letter per level of a standing Advanced-X/Limited-X trait,
+// one lowercase letter per selected Boutique Service granting that
+// feature a conditional Advantage/Disadvantage instead (see
+// vehicle.getConditionalTaskCheckCounts() in model.js), one more
+// lowercase "d" per selected blanket-Operations-Disadvantage trait
+// (Operations Features only), plus - Sensors only - an optional
+// "(+N range)" from Superior/Inferior System Range-Sensors. Works for
+// both OPERATIONS_FEATURES and PLATFORM_FEATURES defs - Platform entries
+// simply have no advancedTrait/limitedTrait yet and are never in
+// OPERATIONS_FEATURE_KEYS, so both are a no-op for them.
+function advantageDisadvantageSuffix(vehicle, def) {
+  const advLevel = def.advancedTrait ? vehicle.getTraitSelectedLevel(def.advancedTrait) : 0;
+  const disLevel = def.limitedTrait ? vehicle.getTraitSelectedLevel(def.limitedTrait) : 0;
+  const extraAdvLevel = (ADDITIONAL_ADVANCED_TRAITS_BY_FEATURE[def.key] || [])
+    .reduce((sum, traitName) => sum + vehicle.getTraitSelectedLevel(traitName), 0);
+  const extraDisLevel = (ADDITIONAL_LIMITED_TRAITS_BY_FEATURE[def.key] || [])
+    .reduce((sum, traitName) => sum + vehicle.getTraitSelectedLevel(traitName), 0);
+  const counts = vehicle.getConditionalTaskCheckCounts()[def.key] || { a: 0, d: 0 };
+  const blanketD = OPERATIONS_FEATURE_KEYS.has(def.key)
+    ? BLANKET_OPERATIONS_DISADVANTAGE_TRAITS.filter((t) => vehicle.getTraitSelectedLevel(t) > 0).length
+    : 0;
+  let suffix = "A".repeat(advLevel + extraAdvLevel) + "a".repeat(counts.a) + "D".repeat(disLevel + extraDisLevel) + "d".repeat(counts.d + blanketD);
+  if (def.key === "Sensors" && vehicle.sensorsRangeBonus !== 0) {
+    suffix += ` (${vehicle.sensorsRangeBonus > 0 ? "+" : ""}${vehicle.sensorsRangeBonus} range)`;
+  }
+  return suffix;
+}
+
+// Combines a feature's Mk cell text with its A/a/D/d suffix. A Mk of 0 is
+// normally dashed out to declutter a table of mostly-zero rows, but a
+// bare dash reads oddly next to a real letter (e.g. "-d"), so a Mk of
+// exactly 0 shows as a literal "0" whenever there's a suffix to attach.
+function mkCellText(vehicle, def) {
+  const suffix = advantageDisadvantageSuffix(vehicle, def);
+  const rawMk = vehicle[def.mkProp];
+  return (rawMk === 0 && suffix ? "0" : dashIfZero(fmtG(rawMk))) + suffix;
+}
+
 function formatTons(tons) {
   if (tons >= 100) return fmtN0(tons);
   if (tons >= 10) return fmtN1(tons);
@@ -1151,5 +1253,10 @@ window.addEventListener("beforeunload", (e) => {
     persist();
   }
 });
+
+window.saveBeforeRefresh = () => {
+  clearTimeout(persistTimer);
+  persist();
+};
 
 document.addEventListener("DOMContentLoaded", init);

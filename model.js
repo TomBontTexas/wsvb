@@ -48,8 +48,9 @@ function fmtN2(value) { return fmtN(value, 2); }
 function fmtG(value) { return Number(value).toLocaleString("en-US"); }
 
 // Private Use Area sentinels marking the struck-through Monero "M" in
-// statisticsHTML - see that getter for why a placeholder is needed instead
-// of writing the <span> directly.
+// statisticsHTML - a placeholder is needed because that string still goes
+// through HTML-escaping (esc()) before the real <s> tag gets swapped in;
+// esc() only touches & < >, so these characters pass through untouched.
 const MONERO_STRIKE_OPEN = "\uE000";
 const MONERO_STRIKE_CLOSE = "\uE001";
 
@@ -141,6 +142,18 @@ class BoutiqueService {
     this.boutiqueServiceName = data.boutiqueServiceName ?? "";
     this.baseCP = data.baseCP ?? "";
     this.note = data.note ?? "";
+    // The .wsv file format never persisted shipType at all (only data.js
+    // does), and older saved JSON predates this field too - for either
+    // case, look the name up in the current repository rather than
+    // blindly defaulting to "Voyager" regardless of what it actually was.
+    // Only falls back to "Voyager" if the name isn't in the repository
+    // either (e.g. a service that's since been removed).
+    if (data.shipType !== undefined) {
+      this.shipType = data.shipType;
+    } else {
+      const repoEntry = BOUTIQUE_SERVICES_REPOSITORY.find((b) => b.boutiqueServiceName === this.boutiqueServiceName);
+      this.shipType = repoEntry ? repoEntry.shipType : "Voyager";
+    }
   }
 
   costBoutiqueService(vehicle) {
@@ -155,6 +168,72 @@ const FEATURE_KEYS = [
   "Control", "EW", "Gunner", "Nav", "Research", "Security", "Sensors",
   "Armor", "BC", "CH", "DC", "GH", "HS", "Hpress", "OD", "QT", "RP", "Stealth", "Thrust", "Warp",
 ];
+
+// Hero Skill -> Operations Feature key(s) it operates, per the crew
+// position table (Captain/Command, Doctor/Medicine, and Communications/
+// Technician have no AI Skill/Feature counterpart and are intentionally
+// omitted - a Boutique Service naming one of those skills is ignored).
+const HERO_SKILL_TO_FEATURE_KEYS = {
+  Navigation: ["Nav"],
+  Piloting: ["Control"],
+  Driving: ["Control"],
+  "Ranged Weapons": ["Gunner"],
+  Science: ["Sensors", "Research"],
+  Warfare: ["EW", "Security"],
+  // "Security" (the literal skill named in a Boutique Service note) is
+  // distinct from "Warfare" above - it targets the Security Operations
+  // Feature only, not EW too.
+  Security: ["Security"],
+};
+
+// Boutique Services whose Task-Check Advantage/Disadvantage is
+// conditional/situational (only in a specific circumstance) rather than a
+// standing trait bonus - each selected one counts as one lowercase a/d
+// on every Operations Feature its Hero Skill operates (via
+// HERO_SKILL_TO_FEATURE_KEYS above), alongside any uppercase A/D from an
+// Advanced-X/Limited-X trait. Every current entry is advantage-only; the
+// shape supports disadvantage too, for when such a service exists.
+// Shared between this file's statisticsHTML and app.js's Features-tab
+// rendering.
+const CONDITIONAL_BOUTIQUE_EFFECTS = {
+  "Anomaly Investigation": { skill: "Science", type: "advantage" },
+  "Ecological Survey": { skill: "Science", type: "advantage" },
+  "Extreme-Environment Survey": { skill: "Science", type: "advantage" },
+  "Long-Watch Observatory": { skill: "Science", type: "advantage" },
+  "Quiet Reconnaissance": { skill: "Science", type: "advantage" },
+  "Resource Prospecting": { skill: "Science", type: "advantage" },
+  "Settlement Assessment": { skill: "Science", type: "advantage" },
+  "Secure Data Vault": { skill: "Security", type: "advantage" },
+  "Secure Property Vault": { skill: "Security", type: "advantage" },
+};
+
+const OPERATIONS_FEATURE_KEYS = new Set(["Control", "EW", "Gunner", "Nav", "Research", "Security", "Sensors"]);
+
+// Traits that impose a Disadvantage across ALL Operations Features at
+// once (e.g. "2x Familiarization, Disadvantage on Operations rolls until
+// then") rather than one specific feature the way Limited-X does. Shown
+// as a lowercase "d" on every Operations Feature, in both this file's
+// statisticsHTML and app.js's Features-tab rendering - unlike the
+// Boutique-Service-driven conditional a/d above, a blanket-Disadvantage
+// trait DOES appear in the Statistics summary, but (like every other
+// entry there) only for a feature whose Mk is already nonzero; the
+// summary line never lists a zero-Mk feature at all, suffix or not.
+const BLANKET_OPERATIONS_DISADVANTAGE_TRAITS = ["Cantankerous Controls"];
+
+// Extra standing traits that add uppercase D letters to one specific
+// Operations Feature, beyond the single "Limited X" trait already wired
+// into that feature's advancedTrait/limitedTrait pair. Each selected
+// Level of a listed trait adds one D, same as Limited Controls itself.
+const ADDITIONAL_LIMITED_TRAITS_BY_FEATURE = {
+  Control: ["A Displeasure to Fly"],
+};
+
+// Mirror of the above for uppercase A letters (Advantage), beyond the
+// single "Advanced X" trait already wired into a feature's advancedTrait.
+// Each selected Level of a listed trait adds one A.
+const ADDITIONAL_ADVANCED_TRAITS_BY_FEATURE = {
+  Control: ["A Dream to Fly"],
+};
 
 class VehicleData {
   constructor() {
@@ -219,6 +298,27 @@ class VehicleData {
       }
     }
     return 0;
+  }
+
+  // { [operationsFeatureKey]: { a: count, d: count } } - how many selected
+  // Boutique Services grant a conditional Advantage/Disadvantage to each
+  // Operations Feature, via CONDITIONAL_BOUTIQUE_EFFECTS + Hero Skill ->
+  // Feature mapping above. Computed fresh each call (selectedBoutiqueServices
+  // is small), so callers don't need to cache or invalidate anything.
+  getConditionalTaskCheckCounts() {
+    const counts = {};
+    for (const service of this.selectedBoutiqueServices) {
+      const effect = CONDITIONAL_BOUTIQUE_EFFECTS[service.boutiqueServiceName];
+      if (!effect) continue;
+      const featureKeys = HERO_SKILL_TO_FEATURE_KEYS[effect.skill];
+      if (!featureKeys) continue;
+      const letterKey = effect.type === "advantage" ? "a" : "d";
+      for (const featureKey of featureKeys) {
+        if (!counts[featureKey]) counts[featureKey] = { a: 0, d: 0 };
+        counts[featureKey][letterKey]++;
+      }
+    }
+    return counts;
   }
 
   // Mk = Level + Bonus (or AI + Crew for operations)
@@ -396,6 +496,20 @@ class VehicleData {
       case 8: return 600000;
       case 9: return 2500000;
       case 10: return 10000000;
+      // Tiers 11-20 aren't in the original tier/tonnage table, which stops
+      // at 10. Continuing the x4/x5 alternation visible in Tiers 1-5 from
+      // Tier 10's value (i.e. as if the Tier 6-10 irregularity hadn't
+      // happened), per user direction.
+      case 11: return 50000000;
+      case 12: return 200000000;
+      case 13: return 1000000000;
+      case 14: return 4000000000;
+      case 15: return 20000000000;
+      case 16: return 80000000000;
+      case 17: return 400000000000;
+      case 18: return 1600000000000;
+      case 19: return 8000000000000;
+      case 20: return 32000000000000;
       default: return -99;
     }
   }
@@ -413,6 +527,16 @@ class VehicleData {
     return this.getFeatureTons(cpFeatureCost);
   }
 
+  // True when the class is declared below its Tier's standard max tonnage -
+  // "Compact Construction" per house rule. Such a class should carry the
+  // Rare Tech trait (selected manually on the Traits tab - nothing here
+  // assigns it automatically; this getter only drives the cost formula
+  // below and the on-screen reminder in app.js).
+  get isCompactConstruction() {
+    const ratio = this.actualMaxTons / this.tonsRecommended;
+    return ratio > 0 && ratio < 1;
+  }
+
   get totalMonero() {
     let frameModifier = 1.0;
     switch (this.frameStrengthSelected) {
@@ -424,11 +548,23 @@ class VehicleData {
       default: frameModifier = 1; break;
     }
 
-    return this.cpSpent *
+    const base = this.cpSpent *
       Math.pow(2, this.tier) *
       Math.max(1, this.tl) / 7 *
-      frameModifier / 10 *
-      this.actualMaxTons / this.tonsRecommended;
+      frameModifier / 10;
+
+    // Compact Construction Cost: a class declared below its Tier's
+    // standard max tonnage packs the same CP allowance and capabilities
+    // into less volume, requiring expensive miniaturized components -
+    // cost goes UP as the Volume Ratio (declared / Tier max tonnage)
+    // shrinks below 1 (NEW COST = OLD COST / VOLUME RATIO). A vessel
+    // built AT or ABOVE its Tier's standard tonnage isn't "compact" -
+    // that keeps the existing scale-with-size behavior instead.
+    const volumeRatio = this.actualMaxTons / this.tonsRecommended;
+    if (this.isCompactConstruction) {
+      return base / volumeRatio;
+    }
+    return base * volumeRatio;
   }
 
   get totalPassengers() {
@@ -471,20 +607,39 @@ class VehicleData {
 
   get ghp() { return Math.round(this.tier * this.accelG); }
 
-  get sb() {
-    let mkAdder = 0;
+  // The raw Sensors range bonus/penalty from Superior/Inferior System
+  // Range-Sensors, separate from sb (which folds it into one composite
+  // figure) - shown on its own as a "(+N range)" parenthetical next to
+  // the Sensors Mk indicator in the Features tab.
+  get sensorsRangeBonus() {
     if (this.getTraitSelectedLevel("Superior System Range-Sensors") !== 0) {
-      mkAdder = this.getTraitSelectedLevel("Superior System Range-Sensors");
-    } else if (this.getTraitSelectedLevel("Inferior System Range-Sensors") !== 0) {
-      mkAdder = -this.getTraitSelectedLevel("Inferior System Range-Sensors");
+      return this.getTraitSelectedLevel("Superior System Range-Sensors");
     }
-    return this.tier + (this.mkSensors + mkAdder);
+    if (this.getTraitSelectedLevel("Inferior System Range-Sensors") !== 0) {
+      return -this.getTraitSelectedLevel("Inferior System Range-Sensors");
+    }
+    return 0;
+  }
+
+  // Sensor Bonus: Tier + Sensors Mk, WITHOUT the Superior/Inferior System
+  // Range-Sensors adjustment. Shown with its own A/a/D/d letters in the
+  // Statistics line (e.g. "SB 12Aa"), separate from the Sensors-5Aa
+  // feature line and from Sensor Increment below.
+  get sensorBonus() {
+    return this.tier + this.mkSensors;
+  }
+
+  // Sensor Increment: Sensor Bonus plus the raw range adjustment folded
+  // in (e.g. SB 12 + range +3 = SI 15). This is what "SB" used to mean
+  // before it was split into these two separate stats.
+  get sensorIncrement() {
+    return this.sensorBonus + this.sensorsRangeBonus;
   }
 
   get od() {
-    const isVoyager = this.transportType === "Voyage";
+    const hasLongRangeInterface = this.hasFTLInterface() || this.hasInterplanetaryInterface();
     const isEvac = this.passengerClass === "Evac";
-    let returnValue = isVoyager ? this.mkOD * 100.0 : this.mkOD * 10.0;
+    let returnValue = hasLongRangeInterface ? this.mkOD * 100.0 : this.mkOD * 10.0;
     returnValue = Math.max(1, returnValue);
 
     let mult = 1;
@@ -550,6 +705,10 @@ class VehicleData {
   }
 
   get deflect() { return this.mkArmor + this.mkControl; }
+
+  get rx() {
+    return Math.floor(this.tier / 2.0) + (this.getTraitSelectedLevel("Extra Reactor Core") > 0 ? 1 : 0);
+  }
 
   // Speeds
   static speedMultFromTrait(vehicle, boostTraitName, slowTraitName) {
@@ -750,28 +909,32 @@ class VehicleData {
     return Math.ceil(useTL * 2 * mult);
   }
 
+  // Damage (like Range) does not scale with declared/Tier-max tonnage -
+  // Compact Construction Cost explicitly keeps "system capabilities,
+  // including weapon range and damage" unchanged; only totalMonero above
+  // is affected by the Volume Ratio.
   get capitalDamage() {
     const useTL = Math.max(this.tl, 1);
     if (this.capitalMk === 0 || this.capitalWeaponSystemType === "None") return 0;
-    return Math.trunc(useTL * (this.capitalMk + this.mkRP) * (this.capitalMk + this.mkRP) * this.actualMaxTons / this.tonsRecommended);
+    return Math.trunc(useTL * (this.capitalMk + this.mkRP) * (this.capitalMk + this.mkRP));
   }
 
   get standardDamage() {
     const useTL = Math.max(this.tl, 1);
     if (this.standardMk === 0 || this.standardWeaponSystemType === "None") return 0;
-    return Math.trunc(Math.trunc(useTL * (this.standardMk + this.mkRP) * (this.standardMk + this.mkRP) * this.actualMaxTons / this.tonsRecommended) / 2);
+    return Math.trunc(Math.trunc(useTL * (this.standardMk + this.mkRP) * (this.standardMk + this.mkRP)) / 2);
   }
 
   get missileDamage() {
     const useTL = Math.max(this.tl, 1);
     if (this.missileMk === 0 || this.missileWeaponSystemType === "None") return 0;
-    return Math.trunc(useTL * this.missileMk * this.missileMk * this.actualMaxTons / this.tonsRecommended);
+    return Math.trunc(useTL * this.missileMk * this.missileMk);
   }
 
   get slugDamage() {
     const useTL = Math.max(this.tl, 1);
     if (this.slugMk === 0 || this.slugThrowerWeaponSystemType === "None") return 0;
-    return Math.trunc(useTL * this.slugMk * this.slugMk * this.actualMaxTons / this.tonsRecommended);
+    return Math.trunc(useTL * this.slugMk * this.slugMk);
   }
 
   // ---------------------------------------------------------------------------
@@ -792,14 +955,46 @@ class VehicleData {
     if (this.serviceCrew > 0) crewParts.push(`Service ${fmtG(this.serviceCrew)}`);
     lines.push(crewLine + crewParts.join(", ") + ".");
 
+    // Matches the A/a/D/d suffix shown on the Mk column in the Features
+    // tab's Operations table - one uppercase letter per level of the
+    // matching "Advanced X" (Advantage) or "Limited X" (Disadvantage)
+    // trait, one lowercase letter per selected Boutique Service granting
+    // that Operations Feature a conditional Advantage/Disadvantage (via
+    // getConditionalTaskCheckCounts), and - Sensors only - a "(+N range)"
+    // from Superior/Inferior System Range-Sensors.
+    const conditionalCounts = this.getConditionalTaskCheckCounts();
+    const blanketD = BLANKET_OPERATIONS_DISADVANTAGE_TRAITS.filter((t) => this.getTraitSelectedLevel(t) > 0).length;
+    // Just the A/a/D/d letters, no range parenthetical - reused for the
+    // separate "SB" statistic below, which needs the same Sensors
+    // letters without the "(+N range)" (that's what SI communicates).
+    const letterSuffix = (advancedTraitName, limitedTraitName, featureKey) => {
+      const counts = conditionalCounts[featureKey] || { a: 0, d: 0 };
+      const featureBlanketD = OPERATIONS_FEATURE_KEYS.has(featureKey) ? blanketD : 0;
+      const extraD = (ADDITIONAL_LIMITED_TRAITS_BY_FEATURE[featureKey] || [])
+        .reduce((sum, traitName) => sum + this.getTraitSelectedLevel(traitName), 0);
+      const extraA = (ADDITIONAL_ADVANCED_TRAITS_BY_FEATURE[featureKey] || [])
+        .reduce((sum, traitName) => sum + this.getTraitSelectedLevel(traitName), 0);
+      return "A".repeat(this.getTraitSelectedLevel(advancedTraitName) + extraA) +
+        "a".repeat(counts.a) +
+        "D".repeat(this.getTraitSelectedLevel(limitedTraitName) + extraD) +
+        "d".repeat(counts.d + featureBlanketD);
+    };
+    const advDisSuffix = (advancedTraitName, limitedTraitName, featureKey) => {
+      let suffix = letterSuffix(advancedTraitName, limitedTraitName, featureKey);
+      if (featureKey === "Sensors" && this.sensorsRangeBonus !== 0) {
+        suffix += ` (${this.sensorsRangeBonus > 0 ? "+" : ""}${this.sensorsRangeBonus} range)`;
+      }
+      return suffix;
+    };
+
     const opParts = [];
-    if (this.mkControl > 0) opParts.push(`Control-${fmtG(this.mkControl)}`);
-    if (this.mkEW > 0) opParts.push(`EW-${fmtG(this.mkEW)}`);
-    if (this.mkGunner > 0) opParts.push(`Gunner-${fmtG(this.mkGunner)}`);
-    if (this.mkNav > 0) opParts.push(`Nav-${fmtG(this.mkNav)}`);
-    if (this.mkResearch > 0) opParts.push(`Research-${fmtG(this.mkResearch)}`);
-    if (this.mkSecurity > 0) opParts.push(`Security-${fmtG(this.mkSecurity)}`);
-    if (this.mkSensors > 0) opParts.push(`Sensors-${fmtG(this.mkSensors)}`);
+    if (this.mkControl > 0) opParts.push(`Control-${fmtG(this.mkControl)}${advDisSuffix("Advanced Controls", "Limited Controls", "Control")}`);
+    if (this.mkEW > 0) opParts.push(`EW-${fmtG(this.mkEW)}${advDisSuffix("Advanced Electronic Warfare", "Limited Electronic Warfare", "EW")}`);
+    if (this.mkGunner > 0) opParts.push(`Gunner-${fmtG(this.mkGunner)}${advDisSuffix("Advanced Gunnery", "Limited Gunnery", "Gunner")}`);
+    if (this.mkNav > 0) opParts.push(`Nav-${fmtG(this.mkNav)}${advDisSuffix("Advanced Navigation", "Limited Navigation", "Nav")}`);
+    if (this.mkResearch > 0) opParts.push(`Research-${fmtG(this.mkResearch)}${advDisSuffix("Advanced Research", "Limited Research", "Research")}`);
+    if (this.mkSecurity > 0) opParts.push(`Security-${fmtG(this.mkSecurity)}${advDisSuffix("Advanced Security", "Limited Security", "Security")}`);
+    if (this.mkSensors > 0) opParts.push(`Sensors-${fmtG(this.mkSensors)}${advDisSuffix("Advanced Sensors", "Limited Sensors", "Sensors")}`);
     lines.push("Operations: " + opParts.join(", ") + ".");
 
     const platParts = [];
@@ -841,20 +1036,23 @@ class VehicleData {
       `DR ${fmtG(this.dr)}`,
       `HP ${fmtG(this.hp)} (${fmtG(Math.ceil(this.hp / 50))}/${fmtG(Math.ceil(this.hp / 100))})`,
       `Deflect ${fmtG(this.deflect)}`,
-      `Rx ${fmtG(Math.floor(this.tier / 2.0))}`,
+      `Rx ${fmtG(this.rx)}`,
     ];
     lines.push("Combat: " + combatParts.join(", ") + ".");
 
-    // Weapons table
+    // Weapons table. Attack Bonus always folds in mkGunner (see e.g.
+    // missileAttackBonus: missileMk + mkGunner + tier), so it carries the
+    // same Gunner A/a/D/d letters shown on the Gunner feature elsewhere.
+    const gunnerLetters = letterSuffix("Advanced Gunnery", "Limited Gunnery", "Gunner");
     const weaponRows = [];
     if (this.capitalMk > 0 && this.capitalWeaponSystemType !== "None")
-      weaponRows.push([`Capital: ${splitCamelCase(this.capitalWeaponSystemType)}`, fmtG(this.capitalMk), fmtG(this.capitalAttackBonus), fmtG(this.capitalRange), fmtG(this.capitalDamage)]);
+      weaponRows.push([`Capital: ${splitCamelCase(this.capitalWeaponSystemType)}`, fmtG(this.capitalMk), fmtG(this.capitalAttackBonus) + gunnerLetters, fmtG(this.capitalRange), fmtG(this.capitalDamage)]);
     if (this.standardMk > 0 && this.standardWeaponSystemType !== "None")
-      weaponRows.push([`Standard: ${splitCamelCase(this.standardWeaponSystemType)}`, fmtG(this.standardMk), fmtG(this.standardAttackBonus), fmtG(this.standardRange), fmtG(this.standardDamage)]);
+      weaponRows.push([`Standard: ${splitCamelCase(this.standardWeaponSystemType)}`, fmtG(this.standardMk), fmtG(this.standardAttackBonus) + gunnerLetters, fmtG(this.standardRange), fmtG(this.standardDamage)]);
     if (this.missileMk > 0 && this.missileWeaponSystemType !== "None")
-      weaponRows.push([`Missile: ${splitCamelCase(this.missileWeaponSystemType)}`, fmtG(this.missileMk), fmtG(this.missileAttackBonus), fmtG(this.missileRange), fmtG(this.missileDamage)]);
+      weaponRows.push([`Missile: ${splitCamelCase(this.missileWeaponSystemType)}`, fmtG(this.missileMk), fmtG(this.missileAttackBonus) + gunnerLetters, fmtG(this.missileRange), fmtG(this.missileDamage)]);
     if (this.slugMk > 0 && this.slugThrowerWeaponSystemType !== "None")
-      weaponRows.push([`Slug Thrower: ${splitCamelCase(this.slugThrowerWeaponSystemType)}`, fmtG(this.slugMk), fmtG(this.slugAttackBonus), fmtG(this.slugRange), fmtG(this.slugDamage)]);
+      weaponRows.push([`Slug Thrower: ${splitCamelCase(this.slugThrowerWeaponSystemType)}`, fmtG(this.slugMk), fmtG(this.slugAttackBonus) + gunnerLetters, fmtG(this.slugRange), fmtG(this.slugDamage)]);
 
     let weaponsTableHTML = "";
     if (weaponRows.length > 0) {
@@ -872,8 +1070,10 @@ class VehicleData {
 
     const monero = this.totalMonero;
     // The leading "M" is the Monero currency mark, always rendered struck
-    // through - see MONERO_STRIKE_OPEN/CLOSE below for how that survives
-    // the HTML-escaping this string goes through further down.
+    // through on-screen via a real <s> tag (swapped in from the sentinel
+    // below, after HTML-escaping). This doesn't survive copy/paste into
+    // plain-text destinations - that's a deliberate tradeoff; the user
+    // applies strikethrough manually after pasting elsewhere.
     const struckM = MONERO_STRIKE_OPEN + "M" + MONERO_STRIKE_CLOSE;
     if (monero >= 1000) statParts.push(struckM + fmtN1(monero / 1000) + "B");
     else if (monero >= 100) statParts.push(struckM + fmtN0(monero) + "M");
@@ -881,7 +1081,8 @@ class VehicleData {
     else if (monero >= 1) statParts.push(struckM + fmtN1(monero) + "M");
     else statParts.push(struckM + fmtN0(monero * 1000) + "k");
 
-    statParts.push(`SB ${fmtG(this.sb)}`);
+    statParts.push(`SB ${fmtG(this.sensorBonus)}${letterSuffix("Advanced Sensors", "Limited Sensors", "Sensors")}`);
+    statParts.push(`SI ${fmtG(this.sensorIncrement)}`);
 
     if (this.transportType === "DayTrip") {
       statParts.push(this.mkOD === 0 ? `OD ${fmtG(this.od * 12)} Hours` : `OD ${fmtG(this.od)} Days`);
@@ -929,13 +1130,8 @@ class VehicleData {
       weaponsTableHTML +
       (this.vehicleDescription ? `<div class="stats-description">${esc(this.vehicleDescription).replace(/\n/g, "<br>")}</div>` : "");
 
-    // Swap the sentinel markers back into real markup now that all the
-    // esc() calls above are done - esc() only touches & < >, so these
-    // Private Use Area characters pass through untouched. Uses the
-    // semantic <s> tag (not a CSS class) so the strikethrough survives
-    // copy/paste into apps like Word, the same way <strong> above does -
-    // a class-based style gets dropped on paste since the destination has
-    // no idea what "monero-mark" means, but every renderer knows <s>.
+    // Swap the sentinel markers back into a real <s> tag now that all the
+    // esc() calls above are done.
     return bodyHTML
       .split(MONERO_STRIKE_OPEN).join("<s>")
       .split(MONERO_STRIKE_CLOSE).join("</s>");
@@ -1039,10 +1235,15 @@ class VehicleData {
 
   static parseWsvBoutiqueElement(el) {
     const get = (tag) => el.getElementsByTagName(tag)[0]?.textContent ?? "";
+    const shipTypeEl = el.getElementsByTagName("ShipType")[0];
     return new BoutiqueService({
       boutiqueServiceName: get("BoutiqueServiceName"),
       baseCP: get("BaseCP"),
       note: get("Note"),
+      // Older files have no <ShipType> element at all - leave undefined
+      // so the BoutiqueService constructor falls back to a repository
+      // lookup by name, rather than passing through a wrong default.
+      shipType: shipTypeEl ? shipTypeEl.textContent : undefined,
     });
   }
 
@@ -1186,6 +1387,7 @@ class VehicleData {
         lines.push(VehicleData.wsvElement(3, "BoutiqueServiceName", b.boutiqueServiceName, "string"));
         lines.push(VehicleData.wsvElement(3, "BaseCP", b.baseCP, "string"));
         lines.push(VehicleData.wsvElement(3, "Note", b.note, "string"));
+        lines.push(VehicleData.wsvElement(3, "ShipType", b.shipType, "string"));
         lines.push("    </BoutiqueService>");
       }
       lines.push("  </SelectedBoutiqueServices>");

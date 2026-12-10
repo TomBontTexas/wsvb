@@ -6,6 +6,8 @@
 <title>WSVB - Warp Space Vehicle Builder</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>&#128640;</text></svg>">
 <link rel="stylesheet" href="styles.css?v=20260720a">
+<script src="version.js"></script>
+<script src="update-banner.js"></script>
 <script>/* Visit counter for the card on tombonttexas.github.io: once per browser tab, only on the live site. */
 try { if (location.hostname === "tombonttexas.github.io" && !sessionStorage.getItem("visitCounted-wsvb")) { sessionStorage.setItem("visitCounted-wsvb", "1"); fetch("https://abacus.jasoncameron.dev/hit/tombonttexas-github-io/wsvb").catch(function () {}); } } catch (e) {}</script>
 </head>
@@ -26,6 +28,7 @@ try { if (location.hostname === "tombonttexas.github.io" && !sessionStorage.getI
         </svg>
       </span>
       Warp Space Vehicle Builder
+      <span id="appVersion" class="app-version"></span>
     </div>
     <div class="toolbar-actions">
       <button id="btnNew" title="New Vehicle">
@@ -123,8 +126,8 @@ try { if (location.hostname === "tombonttexas.github.io" && !sessionStorage.getI
               <input type="text" id="fVehicleMission">
             </label>
             <div class="field-stack">
-              <label>Tier
-                <input type="number" id="fTier" min="1" max="10" step="1">
+              <label><span>Tier <span class="field-note">(10+ Reserved for Artifacts)</span></span>
+                <input type="number" id="fTier" min="1" max="20" step="1">
               </label>
               <label>Actual Max Tons
                 <span class="input-with-button">
@@ -140,6 +143,9 @@ try { if (location.hostname === "tombonttexas.github.io" && !sessionStorage.getI
           <div class="readout-row">
             <span id="lRecommendedMaxTons">Recommended Volume: 0</span>
             <span id="lBuildTons">Build Tons: 0</span>
+          </div>
+          <div id="lCompactWarning" class="compact-warning" hidden>
+            ⚠ Compact Construction: declared tonnage is below this Tier's standard maximum. Cost is adjusted accordingly - remember to add the <strong>Rare Tech</strong> trait on the Traits tab.
           </div>
 
           <fieldset>
