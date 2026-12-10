@@ -460,6 +460,13 @@ h3 {
   align-items: end;
 }
 
+/* Structure & Environment: force a fixed 3-column grid so the 3/3/2 fields
+   always wrap into exactly three rows, instead of auto-fit reflowing them
+   based on viewport width. */
+.field-grid.structure-grid {
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+}
+
 .field-stack {
   display: flex;
   flex-direction: column;
