@@ -115,34 +115,39 @@ try { if (location.hostname === "tombonttexas.github.io" && !sessionStorage.getI
 
         <!-- ============================= INFO TAB ============================= -->
         <div class="tab-panel active" id="tab-info">
-          <div class="field-grid">
-            <label>Vehicle Name (Optional)
-              <input type="text" id="fVehicleName">
-            </label>
-            <label>Vehicle Class
-              <input type="text" id="fVehicleClass">
-            </label>
-            <label>Vehicle Mission
-              <input type="text" id="fVehicleMission">
-            </label>
+          <div class="field-grid info-grid">
+            <div class="field-stack">
+              <label>Vehicle Class
+                <input type="text" id="fVehicleClass">
+              </label>
+              <label>Vehicle Mission
+                <input type="text" id="fVehicleMission">
+              </label>
+              <label>Vehicle Name (Optional)
+                <input type="text" id="fVehicleName">
+              </label>
+            </div>
             <div class="field-stack">
               <label><span>Tier <span class="field-note">(10+ Reserved for Artifacts)</span></span>
                 <input type="number" id="fTier" min="1" max="20" step="1">
               </label>
               <label>Actual Max Tons
-                <span class="input-with-button">
+                <div class="input-with-button">
                   <input type="number" id="fActualMaxTons" min="0" step="1">
+                  <div class="readout-row">
+                    <span id="lRecommendedMaxTons">Recommended: 0</span>
+                    <span class="readout-sep">|</span>
+                    <span id="lBuildTons">Build: 0</span>
+                  </div>
                   <button id="btnUseRecommendedTons" type="button">Use Recommended</button>
-                </span>
+                </div>
               </label>
             </div>
-            <label>TL
-              <input type="number" id="fTL" min="0" max="20" step="1">
-            </label>
-          </div>
-          <div class="readout-row">
-            <span id="lRecommendedMaxTons">Recommended Volume: 0</span>
-            <span id="lBuildTons">Build Tons: 0</span>
+            <div class="field-stack">
+              <label>TL
+                <input type="number" id="fTL" min="0" max="20" step="1">
+              </label>
+            </div>
           </div>
           <div id="lCompactWarning" class="compact-warning" hidden>
             ⚠ Compact Construction: declared tonnage is below this Tier's standard maximum. Cost is adjusted accordingly - remember to add the <strong>Rare Tech</strong> trait on the Traits tab.

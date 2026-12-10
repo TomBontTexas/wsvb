@@ -467,6 +467,12 @@ h3 {
   grid-template-columns: repeat(3, minmax(220px, 1fr));
 }
 
+/* Info tab: fixed 3-column layout (Vehicle Class/Mission/Name | Tier/Actual
+   Max Tons | TL) that never reflows, each column its own field-stack. */
+.field-grid.info-grid {
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+}
+
 .field-stack {
   display: flex;
   flex-direction: column;
@@ -585,12 +591,13 @@ input[type="number"]::-webkit-inner-spin-button {
 
 .readout-row {
   display: flex;
-  gap: 24px;
+  gap: 10px;
   font-family: var(--font-mono);
   color: var(--text-dim);
   font-size: 12.5px;
-  margin-bottom: 16px;
 }
+
+.readout-sep { opacity: 0.5; }
 
 .compact-warning {
   margin: -6px 0 16px;

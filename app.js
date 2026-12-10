@@ -1096,8 +1096,8 @@ function onVehicleChanged(vehicle) {
 }
 
 function updateComputedUI(vehicle) {
-  el("lRecommendedMaxTons").textContent = "Recommended Volume: " + fmtN0(vehicle.tonsRecommended);
-  el("lBuildTons").textContent = "Build Tons: " + formatTons(vehicle.buildTons);
+  el("lRecommendedMaxTons").textContent = "Recommended: " + fmtN0(vehicle.tonsRecommended);
+  el("lBuildTons").textContent = "Build: " + formatTons(vehicle.buildTons);
   el("lCompactWarning").hidden = !vehicle.isCompactConstruction;
 
   for (const def of OPERATIONS_FEATURES) {
