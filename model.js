@@ -1081,8 +1081,9 @@ class VehicleData {
     else if (monero >= 1) statParts.push(struckM + fmtN1(monero) + "M");
     else statParts.push(struckM + fmtN0(monero * 1000) + "k");
 
-    statParts.push(`SB ${fmtG(this.sensorBonus)}${letterSuffix("Advanced Sensors", "Limited Sensors", "Sensors")}`);
-    statParts.push(`SI ${fmtG(this.sensorIncrement)}`);
+    const sensorLetters = letterSuffix("Advanced Sensors", "Limited Sensors", "Sensors");
+    statParts.push(`SB ${fmtG(this.sensorBonus)}${sensorLetters}`);
+    if (sensorLetters) statParts.push(`SI ${fmtG(this.sensorIncrement)}`);
 
     if (this.transportType === "DayTrip") {
       statParts.push(this.mkOD === 0 ? `OD ${fmtG(this.od * 12)} Hours` : `OD ${fmtG(this.od)} Days`);
