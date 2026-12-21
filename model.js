@@ -186,15 +186,17 @@ const HERO_SKILL_TO_FEATURE_KEYS = {
   Security: ["Security"],
 };
 
-// Boutique Services whose Task-Check Advantage/Disadvantage is
-// conditional/situational (only in a specific circumstance) rather than a
-// standing trait bonus - each selected one counts as one lowercase a/d
-// on every Operations Feature its Hero Skill operates (via
-// HERO_SKILL_TO_FEATURE_KEYS above), alongside any uppercase A/D from an
-// Advanced-X/Limited-X trait. Every current entry is advantage-only; the
-// shape supports disadvantage too, for when such a service exists.
-// Shared between this file's statisticsHTML and app.js's Features-tab
-// rendering.
+// Boutique Services that grant an Advantage/Disadvantage to Operations
+// Feature Task Checks, beyond the single Advanced-X/Limited-X trait
+// already wired into a feature's advancedTrait/limitedTrait. Most are
+// conditional/situational (only in a specific circumstance) and count as
+// one lowercase a/d; a service with standing: true instead applies "all
+// the time" and counts as one uppercase A/D, same as a standing trait.
+// Each applies on every Operations Feature its Hero Skill operates (via
+// HERO_SKILL_TO_FEATURE_KEYS above), or on an explicit featureKeys list
+// when the service's note names a feature more narrowly than its Hero
+// Skill would (e.g. Sensors alone rather than all of Science). Shared
+// between this file's statisticsHTML and app.js's Features-tab rendering.
 const CONDITIONAL_BOUTIQUE_EFFECTS = {
   "Anomaly Investigation": { skill: "Science", type: "advantage" },
   "Ecological Survey": { skill: "Science", type: "advantage" },
@@ -207,8 +209,10 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   "Secure Property Vault": { skill: "Security", type: "advantage" },
   // Sensors only (not Research) - its note names Sensors specifically
   // rather than the broader Science skill, so it bypasses
-  // HERO_SKILL_TO_FEATURE_KEYS via featureKeys below.
-  "Combat Information Picket": { featureKeys: ["Sensors"], type: "advantage" },
+  // HERO_SKILL_TO_FEATURE_KEYS via featureKeys below. Standing (always
+  // on), per its note - not conditional like the Science-linked entries
+  // above - hence uppercase A rather than lowercase a.
+  "Combat Information Picket": { featureKeys: ["Sensors"], type: "advantage", standing: true },
 };
 
 const OPERATIONS_FEATURE_KEYS = new Set(["Control", "EW", "Gunner", "Nav", "Research", "Security", "Sensors"]);
@@ -304,10 +308,11 @@ class VehicleData {
     return 0;
   }
 
-  // { [operationsFeatureKey]: { a: count, d: count } } - how many selected
-  // Boutique Services grant a conditional Advantage/Disadvantage to each
-  // Operations Feature, via CONDITIONAL_BOUTIQUE_EFFECTS + Hero Skill ->
-  // Feature mapping above. Computed fresh each call (selectedBoutiqueServices
+  // { [operationsFeatureKey]: { a: count, d: count, A: count, D: count } } -
+  // how many selected Boutique Services grant an Advantage/Disadvantage to
+  // each Operations Feature, via CONDITIONAL_BOUTIQUE_EFFECTS + Hero Skill
+  // -> Feature mapping above (a/d for conditional services, A/D for
+  // standing: true ones). Computed fresh each call (selectedBoutiqueServices
   // is small), so callers don't need to cache or invalidate anything.
   getConditionalTaskCheckCounts() {
     const counts = {};
@@ -316,9 +321,11 @@ class VehicleData {
       if (!effect) continue;
       const featureKeys = effect.featureKeys || HERO_SKILL_TO_FEATURE_KEYS[effect.skill];
       if (!featureKeys) continue;
-      const letterKey = effect.type === "advantage" ? "a" : "d";
+      const letterKey = effect.standing
+        ? (effect.type === "advantage" ? "A" : "D")
+        : (effect.type === "advantage" ? "a" : "d");
       for (const featureKey of featureKeys) {
-        if (!counts[featureKey]) counts[featureKey] = { a: 0, d: 0 };
+        if (!counts[featureKey]) counts[featureKey] = { a: 0, d: 0, A: 0, D: 0 };
         counts[featureKey][letterKey]++;
       }
     }
@@ -972,15 +979,15 @@ class VehicleData {
     // separate "SB" statistic below, which needs the same Sensors
     // letters without the "(+N range)" (that's what SI communicates).
     const letterSuffix = (advancedTraitName, limitedTraitName, featureKey) => {
-      const counts = conditionalCounts[featureKey] || { a: 0, d: 0 };
+      const counts = conditionalCounts[featureKey] || { a: 0, d: 0, A: 0, D: 0 };
       const featureBlanketD = OPERATIONS_FEATURE_KEYS.has(featureKey) ? blanketD : 0;
       const extraD = (ADDITIONAL_LIMITED_TRAITS_BY_FEATURE[featureKey] || [])
         .reduce((sum, traitName) => sum + this.getTraitSelectedLevel(traitName), 0);
       const extraA = (ADDITIONAL_ADVANCED_TRAITS_BY_FEATURE[featureKey] || [])
         .reduce((sum, traitName) => sum + this.getTraitSelectedLevel(traitName), 0);
-      return "A".repeat(this.getTraitSelectedLevel(advancedTraitName) + extraA) +
+      return "A".repeat(this.getTraitSelectedLevel(advancedTraitName) + extraA + counts.A) +
         "a".repeat(counts.a) +
-        "D".repeat(this.getTraitSelectedLevel(limitedTraitName) + extraD) +
+        "D".repeat(this.getTraitSelectedLevel(limitedTraitName) + extraD + counts.D) +
         "d".repeat(counts.d + featureBlanketD);
     };
     const advDisSuffix = (advancedTraitName, limitedTraitName, featureKey) => {

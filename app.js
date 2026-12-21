@@ -1176,11 +1176,12 @@ function dashIfZero(value) {
 }
 
 // Builds the A/a/D/d suffix shown after a feature's Mk value: one
-// uppercase letter per level of a standing Advanced-X/Limited-X trait,
-// one lowercase letter per selected Boutique Service granting that
-// feature a conditional Advantage/Disadvantage instead (see
-// vehicle.getConditionalTaskCheckCounts() in model.js), one more
-// lowercase "d" per selected blanket-Operations-Disadvantage trait
+// uppercase letter per level of a standing Advanced-X/Limited-X trait
+// (plus one more per selected "standing: true" Boutique Service granting
+// that feature an always-on Advantage/Disadvantage), one lowercase letter
+// per selected Boutique Service granting that feature a conditional one
+// instead (see vehicle.getConditionalTaskCheckCounts() in model.js), one
+// more lowercase "d" per selected blanket-Operations-Disadvantage trait
 // (Operations Features only), plus - Sensors only - an optional
 // "(+N range)" from Superior/Inferior System Range-Sensors. Works for
 // both OPERATIONS_FEATURES and PLATFORM_FEATURES defs - Platform entries
@@ -1193,11 +1194,11 @@ function advantageDisadvantageSuffix(vehicle, def) {
     .reduce((sum, traitName) => sum + vehicle.getTraitSelectedLevel(traitName), 0);
   const extraDisLevel = (ADDITIONAL_LIMITED_TRAITS_BY_FEATURE[def.key] || [])
     .reduce((sum, traitName) => sum + vehicle.getTraitSelectedLevel(traitName), 0);
-  const counts = vehicle.getConditionalTaskCheckCounts()[def.key] || { a: 0, d: 0 };
+  const counts = vehicle.getConditionalTaskCheckCounts()[def.key] || { a: 0, d: 0, A: 0, D: 0 };
   const blanketD = OPERATIONS_FEATURE_KEYS.has(def.key)
     ? BLANKET_OPERATIONS_DISADVANTAGE_TRAITS.filter((t) => vehicle.getTraitSelectedLevel(t) > 0).length
     : 0;
-  let suffix = "A".repeat(advLevel + extraAdvLevel) + "a".repeat(counts.a) + "D".repeat(disLevel + extraDisLevel) + "d".repeat(counts.d + blanketD);
+  let suffix = "A".repeat(advLevel + extraAdvLevel + counts.A) + "a".repeat(counts.a) + "D".repeat(disLevel + extraDisLevel + counts.D) + "d".repeat(counts.d + blanketD);
   if (def.key === "Sensors" && vehicle.sensorsRangeBonus !== 0) {
     suffix += ` (${vehicle.sensorsRangeBonus > 0 ? "+" : ""}${vehicle.sensorsRangeBonus} range)`;
   }
