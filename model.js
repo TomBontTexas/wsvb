@@ -205,6 +205,10 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   "Settlement Assessment": { skill: "Science", type: "advantage" },
   "Secure Data Vault": { skill: "Security", type: "advantage" },
   "Secure Property Vault": { skill: "Security", type: "advantage" },
+  // Sensors only (not Research) - its note names Sensors specifically
+  // rather than the broader Science skill, so it bypasses
+  // HERO_SKILL_TO_FEATURE_KEYS via featureKeys below.
+  "Combat Information Picket": { featureKeys: ["Sensors"], type: "advantage" },
 };
 
 const OPERATIONS_FEATURE_KEYS = new Set(["Control", "EW", "Gunner", "Nav", "Research", "Security", "Sensors"]);
@@ -310,7 +314,7 @@ class VehicleData {
     for (const service of this.selectedBoutiqueServices) {
       const effect = CONDITIONAL_BOUTIQUE_EFFECTS[service.boutiqueServiceName];
       if (!effect) continue;
-      const featureKeys = HERO_SKILL_TO_FEATURE_KEYS[effect.skill];
+      const featureKeys = effect.featureKeys || HERO_SKILL_TO_FEATURE_KEYS[effect.skill];
       if (!featureKeys) continue;
       const letterKey = effect.type === "advantage" ? "a" : "d";
       for (const featureKey of featureKeys) {
