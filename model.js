@@ -210,10 +210,10 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   // EW only (not Security) - its note now names Electronic Warfare
   // Task Checks explicitly.
   "Armed Reconnaissance": { featureKeys: ["EW"], type: "advantage" },
-  // Reverted to general Warfare (EW+Security) - its note names "the
-  // commanding Hero's Warfare skill" explicitly, not Electronic Warfare,
-  // unlike Armed Reconnaissance/Hunter-Killer/Electronic Attack below.
-  "Forward Firebase": { skill: "Warfare", type: "advantage" },
+  // Forward Firebase is intentionally NOT in this map - its bonus goes
+  // to "the commanding Hero's Warfare skill," a personal Hero-level
+  // skill check, not either ship Operations Feature (EW or Security),
+  // so it has nothing to add an a/A to on the Operations table.
   // EW only (not Security) - its note's "Warfare" means Electronic
   // Warfare here, not the broader Warfare Hero Skill (which maps to
   // both EW and Security via HERO_SKILL_TO_FEATURE_KEYS).
