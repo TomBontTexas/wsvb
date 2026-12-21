@@ -237,17 +237,23 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
 // it has no Hero Skill/HERO_SKILL_TO_FEATURE_KEYS entry and needs its own
 // small A/a/D/d bookkeeping, built the same way as the Operations one
 // above: standing Traits always count as uppercase A/D (one per selected
-// Level), while Boutique Services are lowercase a/d unless flagged
-// standing: true (uppercase, same as CONDITIONAL_BOUTIQUE_EFFECTS).
-const DEFLECT_ADVANCED_TRAITS = ["Stick and Move!", "Commerce Raider"];
+// Level); DEFLECT_CONDITIONAL_TRAITS is the lowercase-a counterpart for a
+// Trait whose bonus only applies in a specific circumstance (unlike a
+// normal standing Trait). Boutique Services are lowercase a/d unless
+// flagged standing: true (uppercase, same as CONDITIONAL_BOUTIQUE_EFFECTS).
+const DEFLECT_ADVANCED_TRAITS = ["Stick and Move!"];
 const DEFLECT_LIMITED_TRAITS = ["That'll Leave a Mark"];
+// Commerce Raider's Advantage only applies when fighting Commerce
+// Vessels specifically, not every Deflect check - conditional (a), not
+// a standing Trait bonus like Stick and Move! above.
+const DEFLECT_CONDITIONAL_TRAITS = ["Commerce Raider"];
 const DEFLECT_BOUTIQUE_EFFECTS = {
   // Conditional - only when the unit spends an Action Point on Deflect.
   "Point Defense": { type: "advantage" },
-  // Standing - its "Defensive Readiness" capability, when active, grants
-  // Advantage "regardless of Action Point expenditure," unlike Point
-  // Defense above.
-  "Hold the Line": { type: "advantage", standing: true },
+  // Conditional too - only when its Defensive Readiness capability is
+  // the one chosen that turn; its Damage Control and Crew Resolve
+  // capabilities don't touch Deflect at all.
+  "Hold the Line": { type: "advantage" },
 };
 
 const OPERATIONS_FEATURE_KEYS = new Set(["Control", "EW", "Gunner", "Nav", "Research", "Security", "Sensors"]);
@@ -375,6 +381,7 @@ class VehicleData {
     let a = 0, A = 0, d = 0, D = 0;
     for (const t of DEFLECT_ADVANCED_TRAITS) A += this.getTraitSelectedLevel(t);
     for (const t of DEFLECT_LIMITED_TRAITS) D += this.getTraitSelectedLevel(t);
+    for (const t of DEFLECT_CONDITIONAL_TRAITS) a += this.getTraitSelectedLevel(t);
     for (const service of this.selectedBoutiqueServices) {
       const effect = DEFLECT_BOUTIQUE_EFFECTS[service.boutiqueServiceName];
       if (!effect) continue;
