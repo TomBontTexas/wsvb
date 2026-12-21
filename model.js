@@ -207,12 +207,11 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   "Settlement Assessment": { skill: "Science", type: "advantage" },
   "Secure Data Vault": { skill: "Security", type: "advantage" },
   "Secure Property Vault": { skill: "Security", type: "advantage" },
-  // General Warfare (hits both EW and Security, per the Warfare Hero
-  // Skill's own crew-position mapping) - neither note narrows itself to
-  // one Operations Feature the way Hunter-Killer's "weapons lock" or
-  // Electronic Attack's jamming/EW focus do.
-  "Armed Reconnaissance": { skill: "Warfare", type: "advantage" },
-  "Forward Firebase": { skill: "Warfare", type: "advantage" },
+  // EW only (not Security) - combining survey/observation work with
+  // tactical reporting, and a grounded craft's defensive turret, both
+  // read as sensor/EW-driven rather than shipboard Security.
+  "Armed Reconnaissance": { featureKeys: ["EW"], type: "advantage" },
+  "Forward Firebase": { featureKeys: ["EW"], type: "advantage" },
   // EW only (not Security) - its note's "Warfare" means Electronic
   // Warfare here, not the broader Warfare Hero Skill (which maps to
   // both EW and Security via HERO_SKILL_TO_FEATURE_KEYS).
