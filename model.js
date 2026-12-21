@@ -764,7 +764,13 @@ class VehicleData {
 
   get hpRepaired() {
     const base = (this.tier + this.mkDC) * 3;
-    return this.getTraitSelectedLevel("It's Not Really Broken") === 0 ? base : base * 2;
+    // Bonus multipliers stack additively (not compounding) - It's Not
+    // Really Broken is x2 (+1) and Damage Control Coordination is x1.5
+    // (+0.5), so having both is x2.5, not x3.
+    let multiplier = 1;
+    if (this.getTraitSelectedLevel("It's Not Really Broken") > 0) multiplier += 1;
+    if (this.selectedBoutiqueServices.some((b) => b.boutiqueServiceName === "Damage Control Coordination")) multiplier += 0.5;
+    return base * multiplier;
   }
 
   get qtRange() {
