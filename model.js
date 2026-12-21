@@ -231,6 +231,9 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   // Sensors only, conditional ("when Detecting and Identifying blockade
   // runners") rather than standing - lowercase a.
   "Blockade Control": { featureKeys: ["Sensors"], type: "advantage" },
+  // Nav and Control both, conditional ("if organizing and executing
+  // combat landings") - lowercase a on each.
+  "Assault Landing": { featureKeys: ["Nav", "Control"], type: "advantage" },
 };
 
 // Deflect (Combat line: DR/HP/Deflect/Rx) isn't an Operations Feature, so
