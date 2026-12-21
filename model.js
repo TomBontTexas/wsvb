@@ -233,6 +233,23 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   "Blockade Control": { featureKeys: ["Sensors"], type: "advantage" },
 };
 
+// Deflect (Combat line: DR/HP/Deflect/Rx) isn't an Operations Feature, so
+// it has no Hero Skill/HERO_SKILL_TO_FEATURE_KEYS entry and needs its own
+// small A/a/D/d bookkeeping, built the same way as the Operations one
+// above: standing Traits always count as uppercase A/D (one per selected
+// Level), while Boutique Services are lowercase a/d unless flagged
+// standing: true (uppercase, same as CONDITIONAL_BOUTIQUE_EFFECTS).
+const DEFLECT_ADVANCED_TRAITS = ["Stick and Move!", "Commerce Raider"];
+const DEFLECT_LIMITED_TRAITS = ["That'll Leave a Mark"];
+const DEFLECT_BOUTIQUE_EFFECTS = {
+  // Conditional - only when the unit spends an Action Point on Deflect.
+  "Point Defense": { type: "advantage" },
+  // Standing - its "Defensive Readiness" capability, when active, grants
+  // Advantage "regardless of Action Point expenditure," unlike Point
+  // Defense above.
+  "Hold the Line": { type: "advantage", standing: true },
+};
+
 const OPERATIONS_FEATURE_KEYS = new Set(["Control", "EW", "Gunner", "Nav", "Research", "Security", "Sensors"]);
 
 // Traits that impose a Disadvantage across ALL Operations Features at
@@ -348,6 +365,26 @@ class VehicleData {
       }
     }
     return counts;
+  }
+
+  // A/a/D/d suffix for the Combat line's Deflect stat (see
+  // DEFLECT_ADVANCED_TRAITS/DEFLECT_LIMITED_TRAITS/DEFLECT_BOUTIQUE_EFFECTS
+  // above) - Deflect isn't an Operations Feature, so it needs its own
+  // suffix builder rather than reusing getConditionalTaskCheckCounts().
+  get deflectLetters() {
+    let a = 0, A = 0, d = 0, D = 0;
+    for (const t of DEFLECT_ADVANCED_TRAITS) A += this.getTraitSelectedLevel(t);
+    for (const t of DEFLECT_LIMITED_TRAITS) D += this.getTraitSelectedLevel(t);
+    for (const service of this.selectedBoutiqueServices) {
+      const effect = DEFLECT_BOUTIQUE_EFFECTS[service.boutiqueServiceName];
+      if (!effect) continue;
+      if (effect.standing) {
+        if (effect.type === "advantage") A++; else D++;
+      } else {
+        if (effect.type === "advantage") a++; else d++;
+      }
+    }
+    return "A".repeat(A) + "a".repeat(a) + "D".repeat(D) + "d".repeat(d);
   }
 
   // Mk = Level + Bonus (or AI + Crew for operations)
@@ -1064,7 +1101,7 @@ class VehicleData {
     const combatParts = [
       `DR ${fmtG(this.dr)}`,
       `HP ${fmtG(this.hp)} (${fmtG(Math.ceil(this.hp / 50))}/${fmtG(Math.ceil(this.hp / 100))})`,
-      `Deflect ${fmtG(this.deflect)}`,
+      `Deflect ${fmtG(this.deflect)}${this.deflectLetters}`,
       `Rx ${fmtG(this.rx)}`,
     ];
     lines.push("Combat: " + combatParts.join(", ") + ".");
