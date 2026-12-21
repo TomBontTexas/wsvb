@@ -207,11 +207,13 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   "Settlement Assessment": { skill: "Science", type: "advantage" },
   "Secure Data Vault": { skill: "Security", type: "advantage" },
   "Secure Property Vault": { skill: "Security", type: "advantage" },
-  // EW only (not Security) - combining survey/observation work with
-  // tactical reporting, and a grounded craft's defensive turret, both
-  // read as sensor/EW-driven rather than shipboard Security.
+  // EW only (not Security) - its note now names Electronic Warfare
+  // Task Checks explicitly.
   "Armed Reconnaissance": { featureKeys: ["EW"], type: "advantage" },
-  "Forward Firebase": { featureKeys: ["EW"], type: "advantage" },
+  // Reverted to general Warfare (EW+Security) - its note names "the
+  // commanding Hero's Warfare skill" explicitly, not Electronic Warfare,
+  // unlike Armed Reconnaissance/Hunter-Killer/Electronic Attack below.
+  "Forward Firebase": { skill: "Warfare", type: "advantage" },
   // EW only (not Security) - its note's "Warfare" means Electronic
   // Warfare here, not the broader Warfare Hero Skill (which maps to
   // both EW and Security via HERO_SKILL_TO_FEATURE_KEYS).
@@ -226,6 +228,9 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   // on), per its note - not conditional like the Science-linked entries
   // above - hence uppercase A rather than lowercase a.
   "Combat Information Picket": { featureKeys: ["Sensors"], type: "advantage", standing: true },
+  // Sensors only, conditional ("when Detecting and Identifying blockade
+  // runners") rather than standing - lowercase a.
+  "Blockade Control": { featureKeys: ["Sensors"], type: "advantage" },
 };
 
 const OPERATIONS_FEATURE_KEYS = new Set(["Control", "EW", "Gunner", "Nav", "Research", "Security", "Sensors"]);
