@@ -998,7 +998,8 @@ class VehicleData {
   get capitalDamage() {
     const useTL = Math.max(this.tl, 1);
     if (this.capitalMk === 0 || this.capitalWeaponSystemType === "None") return 0;
-    return Math.trunc(useTL * (this.capitalMk + this.mkRP) * (this.capitalMk + this.mkRP));
+    const classMult = this.capitalWeaponSystemType === "BRRRPGun" ? 3 : 1;
+    return Math.trunc(useTL * (this.capitalMk + this.mkRP) * (this.capitalMk + this.mkRP) * classMult);
   }
 
   get standardDamage() {
@@ -1010,13 +1011,14 @@ class VehicleData {
   get missileDamage() {
     const useTL = Math.max(this.tl, 1);
     if (this.missileMk === 0 || this.missileWeaponSystemType === "None") return 0;
-    return Math.trunc(useTL * this.missileMk * this.missileMk);
+    return Math.trunc(useTL * this.missileMk * this.missileMk * 1.5);
   }
 
   get slugDamage() {
     const useTL = Math.max(this.tl, 1);
     if (this.slugMk === 0 || this.slugThrowerWeaponSystemType === "None") return 0;
-    return Math.trunc(useTL * this.slugMk * this.slugMk);
+    const classMult = this.slugThrowerWeaponSystemType === "Railgun" ? 0.75 : 1;
+    return Math.trunc(useTL * this.slugMk * this.slugMk * classMult);
   }
 
   // ---------------------------------------------------------------------------
