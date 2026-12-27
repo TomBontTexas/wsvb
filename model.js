@@ -998,8 +998,10 @@ class VehicleData {
   get capitalDamage() {
     const useTL = Math.max(this.tl, 1);
     if (this.capitalMk === 0 || this.capitalWeaponSystemType === "None") return 0;
+    const isEnergyWeapon = this.capitalWeaponSystemType !== "BRRRPGun";
+    const effectiveMk = this.capitalMk + (isEnergyWeapon ? this.mkRP : 0);
     const classMult = this.capitalWeaponSystemType === "BRRRPGun" ? 3 : 1;
-    return Math.trunc(useTL * (this.capitalMk + this.mkRP) * (this.capitalMk + this.mkRP) * classMult);
+    return Math.trunc(useTL * effectiveMk * effectiveMk * classMult);
   }
 
   get standardDamage() {
