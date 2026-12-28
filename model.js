@@ -290,6 +290,16 @@ const ADDITIONAL_ADVANCED_TRAITS_BY_FEATURE = {
   Control: ["A Dream to Fly"],
 };
 
+// Conditional (lowercase a) counterpart of the two maps above, for a
+// Trait whose Advantage only applies in a specific circumstance (e.g.
+// Commerce Raider's "vs. Commerce Vessels") rather than standing on
+// every check. Each selected Level of a listed trait adds one a.
+const ADDITIONAL_CONDITIONAL_TRAITS_BY_FEATURE = {
+  Gunner: ["Commerce Raider"],
+  Sensors: ["Commerce Raider"],
+  EW: ["Commerce Raider"],
+};
+
 class VehicleData {
   constructor() {
     this.dirty = false;
@@ -1063,8 +1073,10 @@ class VehicleData {
         .reduce((sum, traitName) => sum + this.getTraitSelectedLevel(traitName), 0);
       const extraA = (ADDITIONAL_ADVANCED_TRAITS_BY_FEATURE[featureKey] || [])
         .reduce((sum, traitName) => sum + this.getTraitSelectedLevel(traitName), 0);
+      const extraConditionalA = (ADDITIONAL_CONDITIONAL_TRAITS_BY_FEATURE[featureKey] || [])
+        .reduce((sum, traitName) => sum + this.getTraitSelectedLevel(traitName), 0);
       return "A".repeat(this.getTraitSelectedLevel(advancedTraitName) + extraA + counts.A) +
-        "a".repeat(counts.a) +
+        "a".repeat(counts.a + extraConditionalA) +
         "D".repeat(this.getTraitSelectedLevel(limitedTraitName) + extraD + counts.D) +
         "d".repeat(counts.d + featureBlanketD);
     };

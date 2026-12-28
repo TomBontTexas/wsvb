@@ -1194,11 +1194,13 @@ function advantageDisadvantageSuffix(vehicle, def) {
     .reduce((sum, traitName) => sum + vehicle.getTraitSelectedLevel(traitName), 0);
   const extraDisLevel = (ADDITIONAL_LIMITED_TRAITS_BY_FEATURE[def.key] || [])
     .reduce((sum, traitName) => sum + vehicle.getTraitSelectedLevel(traitName), 0);
+  const extraConditionalA = (ADDITIONAL_CONDITIONAL_TRAITS_BY_FEATURE[def.key] || [])
+    .reduce((sum, traitName) => sum + vehicle.getTraitSelectedLevel(traitName), 0);
   const counts = vehicle.getConditionalTaskCheckCounts()[def.key] || { a: 0, d: 0, A: 0, D: 0 };
   const blanketD = OPERATIONS_FEATURE_KEYS.has(def.key)
     ? BLANKET_OPERATIONS_DISADVANTAGE_TRAITS.filter((t) => vehicle.getTraitSelectedLevel(t) > 0).length
     : 0;
-  let suffix = "A".repeat(advLevel + extraAdvLevel + counts.A) + "a".repeat(counts.a) + "D".repeat(disLevel + extraDisLevel + counts.D) + "d".repeat(counts.d + blanketD);
+  let suffix = "A".repeat(advLevel + extraAdvLevel + counts.A) + "a".repeat(counts.a + extraConditionalA) + "D".repeat(disLevel + extraDisLevel + counts.D) + "d".repeat(counts.d + blanketD);
   if (def.key === "Sensors" && vehicle.sensorsRangeBonus !== 0) {
     suffix += ` (${vehicle.sensorsRangeBonus > 0 ? "+" : ""}${vehicle.sensorsRangeBonus} range)`;
   }
