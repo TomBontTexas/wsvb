@@ -234,6 +234,9 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   // Nav and Control both, conditional ("if organizing and executing
   // combat landings") - lowercase a on each.
   "Assault Landing": { featureKeys: ["Nav", "Control"], type: "advantage" },
+  // Gunner only. Standing (always on), per its note - no "when/if"
+  // qualifier, unlike the conditional entries above - hence uppercase A.
+  "Sylvacan Combat Automation System": { featureKeys: ["Gunner"], type: "advantage", standing: true },
 };
 
 // Deflect (Combat line: DR/HP/Deflect/Rx) isn't an Operations Feature, so
