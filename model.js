@@ -252,7 +252,7 @@ const DEFLECT_LIMITED_TRAITS = ["That'll Leave a Mark"];
 // Commerce Raider's Advantage only applies when fighting Commerce
 // Vessels specifically, not every Deflect check - conditional (a), not
 // a standing Trait bonus like Stick and Move! above.
-const DEFLECT_CONDITIONAL_TRAITS = ["Commerce Raider"];
+const DEFLECT_CONDITIONAL_TRAITS = ["Commerce Raider", "Capital Ship w/Capital Weapon", "Capital Ship w/No Capital Weapon"];
 const DEFLECT_BOUTIQUE_EFFECTS = {
   // Conditional - only when the unit spends an Action Point on Deflect.
   "Point Defense": { type: "advantage" },
@@ -295,9 +295,9 @@ const ADDITIONAL_ADVANCED_TRAITS_BY_FEATURE = {
 // Commerce Raider's "vs. Commerce Vessels") rather than standing on
 // every check. Each selected Level of a listed trait adds one a.
 const ADDITIONAL_CONDITIONAL_TRAITS_BY_FEATURE = {
-  Gunner: ["Commerce Raider"],
-  Sensors: ["Commerce Raider"],
-  EW: ["Commerce Raider"],
+  Gunner: ["Commerce Raider", "Capital Ship w/Capital Weapon", "Capital Ship w/No Capital Weapon"],
+  Sensors: ["Commerce Raider", "Capital Ship w/Capital Weapon", "Capital Ship w/No Capital Weapon"],
+  EW: ["Commerce Raider", "Capital Ship w/Capital Weapon", "Capital Ship w/No Capital Weapon"],
 };
 
 class VehicleData {
