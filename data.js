@@ -37,7 +37,7 @@ const TRAITS_REPOSITORY = [
   { traitName: "It'll Fit!", baseCP: "Tier", maxLevel: 2, prerequisite: "CH Mk1+ and CH Mk < Tier", note: "+5% CH per level" },
   { traitName: "It's Not Really Broken", baseCP: "Tier x 2", maxLevel: 1, prerequisite: "", note: "Double Damage Control Repaired Points" },
   { traitName: "Last Act of Defiance", baseCP: "Tier", maxLevel: 1, prerequisite: "", note: "Retailitory Strike at 0 HP" },
-  { traitName: "Master Chef", baseCP: "2", maxLevel: 1, prerequisite: "Crew 10+ or PUT >=10", note: "Advantage to recruiting Passengers/Crew and on Morale" },
+  { traitName: "Master Chef", baseCP: "2", maxLevel: 1, prerequisite: "(Crew + Passengers under Transport) >= 10", note: "Advantage to recruiting Passengers/Crew and on Morale" },
   { traitName: "Miracle Worker", baseCP: "Tier", maxLevel: 1, prerequisite: "", note: "Scrounging and repairs are at Advantage, and repair times in port are halved" },
   { traitName: "Overclock", baseCP: "5", maxLevel: 999, prerequisite: "", note: "Exceed Max CP by 1 per Level. Calc Manually (Tier x TL levels)" },
   { traitName: "PUT Certification", baseCP: "2", maxLevel: 1, prerequisite: "BC Mk3+", note: "Reduces Annual Maintenance cost by 0.01%" },
