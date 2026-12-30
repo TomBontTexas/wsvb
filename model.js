@@ -207,9 +207,6 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   "Settlement Assessment": { skill: "Science", type: "advantage" },
   "Secure Data Vault": { skill: "Security", type: "advantage" },
   "Secure Property Vault": { skill: "Security", type: "advantage" },
-  // EW only (not Security) - its note now names Electronic Warfare
-  // Task Checks explicitly.
-  "Armed Reconnaissance": { featureKeys: ["EW"], type: "advantage" },
   // Forward Firebase is intentionally NOT in this map - its bonus goes
   // to "the commanding Hero's Warfare skill," a personal Hero-level
   // skill check, not either ship Operations Feature (EW or Security),
