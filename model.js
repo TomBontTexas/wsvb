@@ -245,6 +245,10 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   // by featureKey regardless, so this reaches the Platform line and the
   // Features-tab table the same way the Operations entries above do.
   "Deep Strike": { featureKeys: ["Stealth"], type: "advantage" },
+  // Gunner only, conditional ("when attacking with missile weapons") -
+  // lowercase a, not standing, since it doesn't apply to Gunner checks
+  // with other weapon types.
+  "Missile Specialist": { featureKeys: ["Gunner"], type: "advantage" },
 };
 
 // Deflect (Combat line: DR/HP/Deflect/Rx) isn't an Operations Feature, so
