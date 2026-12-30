@@ -237,6 +237,14 @@ const CONDITIONAL_BOUTIQUE_EFFECTS = {
   // Gunner only. Standing (always on), per its note - no "when/if"
   // qualifier, unlike the conditional entries above - hence uppercase A.
   "Sylvacan Combat Automation System": { featureKeys: ["Gunner"], type: "advantage", standing: true },
+  // Stealth only - Deep Strike's own Advantage is on Stealth Task Checks,
+  // not a Hero Skill, and only "when approaching the target area on a
+  // strike mission," so it's conditional (lowercase a) rather than
+  // standing. Stealth isn't an Operations Feature, but letterSuffix/
+  // advantageDisadvantageSuffix both read getConditionalTaskCheckCounts()
+  // by featureKey regardless, so this reaches the Platform line and the
+  // Features-tab table the same way the Operations entries above do.
+  "Deep Strike": { featureKeys: ["Stealth"], type: "advantage" },
 };
 
 // Deflect (Combat line: DR/HP/Deflect/Rx) isn't an Operations Feature, so
@@ -1109,7 +1117,7 @@ class VehicleData {
     if (this.mkOD > 0) platParts.push(`OD-${fmtG(this.mkOD)}`);
     if (this.mkQT > 0) platParts.push(`QT-${fmtG(this.mkQT)}`);
     if (this.mkRP > 0) platParts.push(`RP-${fmtG(this.mkRP)}`);
-    if (this.mkStealth > 0) platParts.push(`Stealth-${fmtG(this.mkStealth)}`);
+    if (this.mkStealth > 0) platParts.push(`Stealth-${fmtG(this.mkStealth)}${letterSuffix("", "", "Stealth")}`);
     if (this.mkThrust > 0) platParts.push(`Thrust-${fmtG(this.mkThrust)}`);
     if (this.mkWarp > 0) platParts.push(`Warp-${fmtG(this.mkWarp)}`);
     lines.push("Platform: " + platParts.join(", ") + ".");
